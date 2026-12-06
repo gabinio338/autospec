@@ -3,29 +3,21 @@
 import { useState, useEffect } from 'react';
 import {
   Scale, Calculator, FileSearch, History, Heart,
-  CreditCard, Settings, Sun, Moon, User,
+  Settings, Sun, Moon, User,
 } from 'lucide-react';
 import { supabase } from './lib/supabase';
 import AuditTab from './components/AuditTab';
 import CompareTab from './components/CompareTab';
 import CustomsTab from './components/CustomsTab';
-import PlansTab from './components/PlansTab';
 import LibraryTab, { SavedAudit } from './components/LibraryTab';
 import { SettingsTab } from './components/SettingsTab';
 import { AuthModal } from './components/AuthModal';
-import CheckoutModal from './components/CheckoutModal';
 
 export default function Home() {
-  const [activeTab, setActiveTab] = useState<'audit' | 'compare' | 'customs' | 'history' | 'favorites' | 'plans' | 'settings'>('audit');
+  const [activeTab, setActiveTab] = useState<'audit' | 'compare' | 'customs' | 'history' | 'favorites' | 'settings'>('audit');
   const [theme, setTheme] = useState<'dark' | 'light'>('dark');
   const [user, setUser] = useState<any>(null);
-  const [currentPlan, setCurrentPlan] = useState<string>('free');
-  const [planExpiresAt, setPlanExpiresAt] = useState<string | null>(null);
-  const [isCanceled, setIsCanceled] = useState<boolean>(false);
   const [authOpen, setAuthOpen] = useState(false);
-  const [checkoutPlan, setCheckoutPlan] = useState<string | null>(null);
-  const [transactions, setTransactions] = useState<any[]>([]);
-  const [pendingPayments, setPendingPayments] = useState<any[]>([]);
   const [savedItems, setSavedItems] = useState<SavedAudit[]>([]);
   const [selectedAudit, setSelectedAudit] = useState<{ id: string; data: any; isFavorite: boolean } | null>(null);
 
@@ -34,44 +26,7 @@ export default function Home() {
     const localItems: SavedAudit[] = localRaw ? JSON.parse(localRaw) : [];
     if (localItems.length > 0) setSavedItems(localItems);
 
-    const localTx = localStorage.getItem('autospec_tx');
-    if (localTx) setTransactions(JSON.parse(localTx));
-
-    const localSubRaw = localStorage.getItem('autospec_sub');
-    if (localSubRaw) {
-      const sub = JSON.parse(localSubRaw);
-      if (sub.expiresTimestamp && Date.now() > sub.expiresTimestamp) {
-        setCurrentPlan('free');
-        setPlanExpiresAt(null);
-        setIsCanceled(false);
-        localStorage.removeItem('autospec_sub');
-      } else {
-        if (sub.plan) setCurrentPlan(sub.plan);
-        if (sub.expiresAt) setPlanExpiresAt(sub.expiresAt);
-        setIsCanceled(Boolean(sub.isCanceled));
-      }
-    }
-
-    if (!currentUser) {
-      setCurrentPlan('free');
-      return;
-    }
-
-    const { data: profile } = await supabase
-      .from('profiles')
-      .select('plan')
-      .eq('id', currentUser.id)
-      .single();
-
-    if (profile?.plan && !localSubRaw) setCurrentPlan(profile.plan);
-
-    if (currentUser.email?.toLowerCase() === 'alcybercode@gmail.com') {
-      const { data: payList } = await supabase
-        .from('payments')
-        .select('*')
-        .order('created_at', { ascending: false });
-      if (payList) setPendingPayments(payList);
-    }
+    if (!currentUser) return;
 
     const { data: audits } = await supabase
       .from('audits')
@@ -94,15 +49,13 @@ export default function Home() {
       localStorage.setItem('autospec_history', JSON.stringify(mapped));
     }
   };
+
   useEffect(() => {
     const storedTheme = localStorage.getItem('autospec_theme') as 'dark' | 'light' | null;
     if (storedTheme) setTheme(storedTheme);
 
     const localRaw = localStorage.getItem('autospec_history');
     if (localRaw) setSavedItems(JSON.parse(localRaw));
-
-    const localTx = localStorage.getItem('autospec_tx');
-    if (localTx) setTransactions(JSON.parse(localTx));
 
     supabase.auth.getUser().then(({ data }) => {
       setUser(data.user);
@@ -168,7 +121,6 @@ export default function Home() {
     }
     return tempId;
   };
-
   const toggleFav = async (id: string) => {
     const target = savedItems.find((i) => i.id === id);
     if (!target) return;
@@ -195,80 +147,12 @@ export default function Home() {
     }
   };
 
-  const handleSelectPlan = (plan: string) => {
-    if (!user) {
-      setAuthOpen(true);
-      return;
-    }
-    if (plan === 'free') {
-      confirmPlanUpdate('free');
-      return;
-    }
-    setCheckoutPlan(plan);
-  };
-
-  const confirmPlanUpdate = async (plan: string, transaction?: any) => {
-    setCurrentPlan(plan);
-    setIsCanceled(false);
-
-    if (plan === 'free') {
-      setPlanExpiresAt(null);
-      localStorage.removeItem('autospec_sub');
-    } else {
-      const expiresTs = Date.now() + 30 * 24 * 60 * 60 * 1000;
-      const expStr = transaction?.expiresAt || new Date(expiresTs).toLocaleDateString('ka-GE');
-      setPlanExpiresAt(expStr);
-      localStorage.setItem(
-        'autospec_sub',
-        JSON.stringify({ plan, expiresAt: expStr, expiresTimestamp: expiresTs, isCanceled: false })
-      );
-    }
-
-    if (transaction) {
-      const updatedTx = [transaction, ...transactions];
-      setTransactions(updatedTx);
-      localStorage.setItem('autospec_tx', JSON.stringify(updatedTx));
-    }
-
-    if (user) {
-      await supabase.from('profiles').update({ plan }).eq('id', user.id);
-    }
-  };
-
-  const handleCancelPlan = () => {
-    setIsCanceled(true);
-    const raw = localStorage.getItem('autospec_sub');
-    if (raw) {
-      const sub = JSON.parse(raw);
-      localStorage.setItem('autospec_sub', JSON.stringify({ ...sub, isCanceled: true }));
-    }
-  };
-
-  const handleResumePlan = () => {
-    setIsCanceled(false);
-    const raw = localStorage.getItem('autospec_sub');
-    if (raw) {
-      const sub = JSON.parse(raw);
-      localStorage.setItem('autospec_sub', JSON.stringify({ ...sub, isCanceled: false }));
-    }
-  };
-
-  const handleApprovePayment = async (payment: any) => {
-    await supabase.from('payments').update({ status: 'approved' }).eq('id', payment.id);
-    if (payment.user_id) {
-      await supabase.from('profiles').update({ plan: payment.plan }).eq('id', payment.user_id);
-    }
-    setPendingPayments((prev) =>
-      prev.map((item) => (item.id === payment.id ? { ...item, status: 'approved' } : item))
-    );
-  };
   const navItems = [
     { id: 'audit', label: 'აუდიტი', icon: FileSearch },
     { id: 'compare', label: 'შედარება', icon: Scale },
     { id: 'customs', label: 'განბაჟება', icon: Calculator },
     { id: 'history', label: 'ისტორია', icon: History },
     { id: 'favorites', label: 'რჩეულები', icon: Heart },
-    { id: 'plans', label: 'პაკეტები', icon: CreditCard },
   ];
 
   return (
@@ -369,9 +253,6 @@ export default function Home() {
             onToggleFav={toggleFav}
             onGoToFavorites={() => setActiveTab('favorites')}
             externalData={selectedAudit}
-            currentPlan={currentPlan}
-            usedAuditsCount={savedItems.length}
-            onGoToPlans={() => setActiveTab('plans')}
           />
         )}
         {activeTab === 'compare' && <CompareTab />}
@@ -389,22 +270,12 @@ export default function Home() {
             }}
           />
         )}
-        {activeTab === 'plans' && (
-          <PlansTab currentPlan={currentPlan} onSelectPlan={handleSelectPlan} />
-        )}
         {activeTab === 'settings' && (
           <SettingsTab
             theme={theme}
             onToggleTheme={setTheme}
             userEmail={user?.email || null}
-            currentPlan={currentPlan}
-            planExpiresAt={planExpiresAt}
-            isCanceled={isCanceled}
-            onCancelPlan={handleCancelPlan}
-            onResumePlan={handleResumePlan}
-            transactions={transactions}
-            pendingPayments={pendingPayments}
-            onApprovePayment={handleApprovePayment}
+            currentPlan="free"
             onOpenAuth={() => setAuthOpen(true)}
             onLogout={async () => {
               await supabase.auth.signOut();
@@ -427,14 +298,6 @@ export default function Home() {
           setUser(loggedInUser);
           loadUserData(loggedInUser);
         }}
-      />
-
-      <CheckoutModal
-        planId={checkoutPlan}
-        userId={user?.id}
-        userEmail={user?.email}
-        onClose={() => setCheckoutPlan(null)}
-        onConfirmPayment={confirmPlanUpdate}
       />
     </main>
   );

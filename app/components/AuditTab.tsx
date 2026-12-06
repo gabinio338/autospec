@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { ArrowUpRight, AlertCircle, Loader2, Hash, Lock, Sparkles, Heart, Check } from 'lucide-react';
+import { ArrowUpRight, AlertCircle, Loader2, Hash, Heart, Check } from 'lucide-react';
 import AuditResults from './AuditResults';
 
 interface AuditTabProps {
@@ -9,14 +9,10 @@ interface AuditTabProps {
   onToggleFav: (id: string) => void;
   onGoToFavorites: () => void;
   externalData?: { id: string; data: any; isFavorite: boolean } | null;
-  currentPlan?: string;
-  usedAuditsCount?: number;
-  onGoToPlans?: () => void;
 }
 
 export default function AuditTab({
   onSaveAudit, onToggleFav, onGoToFavorites, externalData,
-  currentPlan = 'free', usedAuditsCount = 0, onGoToPlans,
 }: AuditTabProps) {
   const [input, setInput] = useState('');
   const [vin, setVin] = useState('');
@@ -25,9 +21,6 @@ export default function AuditTab({
   const [isFav, setIsFav] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-
-  const maxLimit = currentPlan === 'ultra' ? Infinity : currentPlan === 'pro' ? 30 : 3;
-  const isLimitReached = usedAuditsCount >= maxLimit;
 
   useEffect(() => {
     if (externalData) {
@@ -39,10 +32,6 @@ export default function AuditTab({
 
   const handleAudit = async () => {
     if (!input.trim() && !vin.trim()) return;
-    if (isLimitReached) {
-      setError(`თქვენი პაკეტის ლიმიტი (${maxLimit} შემოწმება) ამოიწურა. განაახლეთ პაკეტი გასაგრძელებლად.`);
-      return;
-    }
 
     setLoading(true);
     setError('');
@@ -75,22 +64,13 @@ export default function AuditTab({
 
   return (
     <div className="space-y-8">
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-        <div className="space-y-3 max-w-2xl">
-          <h1 className="text-3xl md:text-5xl font-semibold tracking-tight text-zinc-900 dark:text-white leading-[1.15]">
-            ავტომობილის ტექნიკური და საბაზრო აუდიტი.
-          </h1>
-          <p className="text-zinc-600 dark:text-zinc-400 text-sm md:text-base leading-relaxed">
-            ჩააკოპირეთ განცხადების ბმული (MyAuto, Copart, IAAI), მოდელი და სურვილისამებრ 17-ნიშნა VIN კოდი.
-          </p>
-        </div>
-
-        <div className="px-3.5 py-2 rounded-xl bg-white dark:bg-[#111114] border border-zinc-200 dark:border-white/[0.08] text-xs text-zinc-500 shrink-0 self-start">
-          გამოყენებულია:{' '}
-          <span className="font-semibold text-zinc-900 dark:text-white">
-            {usedAuditsCount} / {maxLimit === Infinity ? '∞' : maxLimit}
-          </span>
-        </div>
+      <div className="space-y-3 max-w-2xl">
+        <h1 className="text-3xl md:text-5xl font-semibold tracking-tight text-zinc-900 dark:text-white leading-[1.15]">
+          ავტომობილის ტექნიკური და საბაზრო აუდიტი.
+        </h1>
+        <p className="text-zinc-600 dark:text-zinc-400 text-sm md:text-base leading-relaxed">
+          ჩააკოპირეთ განცხადების ბმული (MyAuto, Copart, IAAI), მოდელი და სურვილისამებრ 17-ნიშნა VIN კოდი.
+        </p>
       </div>
 
       <div className="bg-white dark:bg-[#111114] border border-zinc-200 dark:border-white/[0.08] rounded-2xl p-2 shadow-lg dark:shadow-2xl space-y-2">
@@ -127,11 +107,6 @@ export default function AuditTab({
                 <Loader2 className="w-4 h-4 animate-spin" />
                 <span>მუშავდება</span>
               </>
-            ) : isLimitReached ? (
-              <>
-                <Lock className="w-4 h-4" />
-                <span>ლიმიტი ამოიწურა</span>
-              </>
             ) : (
               <>
                 <span>შემოწმება</span>
@@ -142,29 +117,7 @@ export default function AuditTab({
         </div>
       </div>
 
-      {isLimitReached && (
-        <div className="p-5 rounded-2xl bg-amber-500/10 border border-amber-500/25 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="space-y-1">
-            <div className="text-sm font-semibold text-zinc-900 dark:text-white">
-              უფასო პაკეტის ლიმიტი ({maxLimit} აუდიტი) ამოიწურა
-            </div>
-            <p className="text-xs text-zinc-600 dark:text-zinc-400">
-              გაააქტიურეთ Pro (3 ₾) ან Ultra (7 ₾) პაკეტი შემოწმებების გასაგრძელებლად.
-            </p>
-          </div>
-          {onGoToPlans && (
-            <button
-              onClick={onGoToPlans}
-              className="px-4 py-2.5 rounded-xl bg-zinc-900 text-white dark:bg-white dark:text-black text-xs font-semibold flex items-center gap-1.5 shrink-0 cursor-pointer"
-            >
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>პაკეტის განახლება</span>
-            </button>
-          )}
-        </div>
-      )}
-
-      {error && !isLimitReached && (
+      {error && (
         <div className="p-4 bg-rose-500/10 border border-rose-500/20 rounded-xl text-rose-500 text-sm flex items-center gap-3">
           <AlertCircle className="w-4 h-4 shrink-0" />
           <p>{error}</p>
